@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Malla Curricular - Pedagogía en Matemática UC</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+            --approved-bg: #d4edda;
+            --approved-border: #c3e6cb;
+            --available-bg: #cce5ff;
+            --available-border: #b8daff;
+            --locked-bg: #e9ecef;
+            --locked-text: #6c757d;
+            --header-bg: #2c3e50;
+            --header-text: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--header-bg);
+            margin-bottom: 5px;
+        }
+
+        .instructions {
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 0.95em;
+            color: #555;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        button.reset-btn {
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+
+        button.reset-btn:hover {
+            background-color: #c0392b;
+        }
+
+        .malla-container {
+            display: flex;
+            gap: 20px;
+            overflow-x: auto;
+            padding-bottom: 20px;
+            align-items: flex-start;
+        }
+
+        .semester-col {
+            flex: 0 0 250px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .semester-title {
+            background-color: var(--header-bg);
+            color: var(--header-text);
+            text-align: center;
+            padding: 12px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 0.95em;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .subject {
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px solid transparent;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            cursor: pointer;
+            position: relative;
+            transition: transform 0.1s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .subject:active {
+            transform: scale(0.97);
+        }
+
+        .subject.available {
+            background-color: var(--available-bg);
+            border-color: var(--available-border);
+        }
+
+        .subject.approved {
+            background-color: var(--approved-bg);
+            border-color: var(--approved-border);
+        }
+
+        .subject.locked {
+            background-color: var(--locked-bg);
+            color: var(--locked-text);
+            cursor: not-allowed;
+            border-color: #dee2e6;
+        }
+
+        .subject.locked:active {
+            transform: none;
+        }
+
+        .sigla {
+            font-weight: bold;
+            font-size: 0.85em;
+            letter-spacing: 0.5px;
+        }
+
+        .name {
+            font-size: 0.85em;
+            line-height: 1.3;
+        }
+
+        /* Estilos del Tooltip */
+        .subject.locked::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 105%;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #34495e;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 5px;
+            font-size: 0.8em;
+            white-space: pre-wrap;
+            width: max-content;
+            max-width: 200px;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            z-index: 10;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        .subject.locked::before {
+            content: '';
+            position: absolute;
+            bottom: 105%;
+            left: 50%;
+            transform: translateX(-50%) translateY(100%);
+            border-width: 6px;
+            border-style: solid;
+            border-color: #34495e transparent transparent transparent;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 10;
+        }
+
+        .subject.locked:hover::after,
+        .subject.locked:hover::before {
+            opacity: 1;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            height: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 5px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #bdc3c7;
+            border-radius: 5px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #95a5a6;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Malla Curricular Interactiva</h1>
+    <div class="instructions">Haz clic en una materia para marcarla como aprobada. Las materias bloqueadas requieren que apruebes sus pre-requisitos primero.</div>
+    
+    <div class="controls">
+        <button class="reset-btn" onclick="resetProgress()">Reiniciar Progreso</button>
+    </div>
+
+    <div class="malla-container" id="malla-container"></div>
+
+    <script>
+        // Base de datos de los ramos
+        const courses = [
+            // Semestre 1
+            { id: 'ECM500M', name: 'Introducción a la Enseñanza de la Matemática', sem: 1, reqs: [], reqText: '' },
+            { id: 'MAT1104', name: 'Introducción al Cálculo', sem: 1, reqs: [], reqText: '' },
+            { id: 'MAT1204', name: 'Introducción al Álgebra', sem: 1, reqs: [], reqText: '' },
+            { id: 'MAT1304', name: 'Introducción a la Geometría', sem: 1, reqs: [], reqText: '' },
+            { id: 'MAT0004', name: 'Taller de Matemáticas', sem: 1, reqs: [], reqText: '' },
+            { id: 'VRA100C', name: 'Español', sem: 1, reqs: [], reqText: '' },
+            { id: 'VRA2000', name: 'Inglés', sem: 1, reqs: [], reqText: '' },
+            { id: 'VRA4000', name: 'Integridad Académica en la UC', sem: 1, reqs: [], reqText: '' },
+
+            // Semestre 2
+            { id: 'EDU0311', name: 'Teoría de la Educación', sem: 2, reqs: [], reqText: '' },
+            { id: 'MAT1219', name: 'Álgebra Lineal', sem: 2, reqs: ['MAT1204'], reqText: 'MAT1204' },
+            { id: 'MAT1114', name: 'Cálculo I', sem: 2, reqs: ['MAT1104'], reqText: 'MAT1104' },
+            { id: 'FIL2001', name: 'Filosofía: ¿Para qué?', sem: 2, reqs: [], reqText: '' },
+
+            // Semestre 3
+            { id: 'MAT1124', name: 'Cálculo II', sem: 3, reqs: ['MAT1114'], reqText: 'MAT1114' },
+            { id: 'EYP1707', name: 'Introducción al Manejo y Exploración de Datos', sem: 3, reqs: [], reqText: '' },
+            { id: 'EDU0165', name: 'Educación y Sociedad', sem: 3, reqs: [], reqText: '' },
+            { id: 'ELEC_TEO', name: 'Electivo Formación Teológica', sem: 3, reqs: [], reqText: '' },
+
+            // Semestre 4
+            { id: 'EDU0160', name: 'Desarrollo y Aprendizaje del Adolescente', sem: 4, reqs: [], reqText: '' },
+            { id: 'MAT1134', name: 'Cálculo III', sem: 4, reqs: ['MAT1124'], reqText: 'MAT1124' },
+            { id: 'EDU011M', name: 'Práctica 1: Edu. Media en Matemática', sem: 4, reqs: ['EDU0160'], reqText: 'EDU0160(c)' },
+            { id: 'EYP1610', name: 'Introducción a la Estadística', sem: 4, reqs: [], reqText: '' },
+            { id: 'ELEC_FG1', name: 'Electivo Formación General', sem: 4, reqs: [], reqText: '' },
+
+            // Semestre 5
+            { id: 'MAT2507', name: 'Introducción al Análisis', sem: 5, reqs: ['MAT1134'], reqText: 'MAT1134' },
+            { id: 'MAT2227', name: 'Álgebra I', sem: 5, reqs: ['MAT1219'], reqText: 'MAT1226 o MAT1224 o MAT1215 o MAT2107 o MAT1219' },
+            { id: 'EDU0317', name: 'Diversidad e Inclusión en Educación', sem: 5, reqs: [], reqText: '' },
+            { id: 'ELEC_FG2', name: 'Electivo Formación General', sem: 5, reqs: [], reqText: '' },
+            { id: 'ELEC_FG3', name: 'Electivo Formación General', sem: 5, reqs: [], reqText: '' },
+
+            // Semestre 6
+            { id: 'MAT2237', name: 'Álgebra II', sem: 6, reqs: ['MAT2227'], reqText: 'MAT2227' },
+            { id: 'EDU0162', name: 'Currículum', sem: 6, reqs: [], reqText: '' },
+            { id: 'EDU0300', name: 'Didáctica de la Aritmética, del Álgebra y Funciones', sem: 6, reqs: ['EDU0165', 'EDU0160', 'EDU0317', 'EDU0162'], reqText: 'EDU0165 y EDU0160 y EDU0317 y EDU0162(c) y EDU012M(c)' },
+            { id: 'EDU012M', name: 'Práctica 2: Edu. Media en Matemática', sem: 6, reqs: ['EDU011M', 'EDU0300'], reqText: 'EDU011M y EDU0300(c)' },
+            { id: 'ELEC_FG4', name: 'Electivo Formación General', sem: 6, reqs: [], reqText: '' },
+
+            // Semestre 7
+            { id: 'ECM232M', name: 'Geometría Euclidiana', sem: 7, reqs: [], reqText: 'MAT1136 y MAT2236' }, // Requisitos externos a esta malla visual
+            { id: 'EDU0163', name: 'Evaluación en la Educación Media', sem: 7, reqs: [], reqText: '' },
+            { id: 'EDU0301', name: 'Didáctica de la Geometría y de la Estadística', sem: 7, reqs: ['EDU0300'], reqText: 'EDU0300' },
+            { id: 'EDU013M', name: 'Práctica 3: Edu. Media en Matemática', sem: 7, reqs: ['EDU012M', 'EDU0301'], reqText: 'EDU012M y EDU0301(c)' },
+
+            // Semestre 8
+            { id: 'ECM409M', name: 'Seminario de Investigación Aplicada...', sem: 8, reqs: [], reqText: 'EDU0254(c) o EDU0278(c)' }, // Requisitos externos
+            { id: 'ECM111M', name: 'Estadística y Probabilidad', sem: 8, reqs: [], reqText: 'EYP1016 y MAT1126' }, // Requisitos externos
+            { id: 'EDU0161', name: 'Gestión de Aulas Heterogéneas', sem: 8, reqs: [], reqText: '' },
+            { id: 'ELEC_FG5', name: 'Electivo Formación General', sem: 8, reqs: [], reqText: '' },
+            { id: 'ELEC_FG6', name: 'Electivo Formación General', sem: 8, reqs: [], reqText: '' },
+
+            // Semestre 9
+            { id: 'ECM201M', name: 'Pensamiento Computacional', sem: 9, reqs: [], reqText: '' },
+            { id: 'EDU0302', name: 'Didáctica de la Geometría 3D, Análisis...', sem: 9, reqs: ['EDU0301'], reqText: 'EDU0301 y EDU014M(c)' },
+            { id: 'EDU014M', name: 'Práctica Profesional 1', sem: 9, reqs: ['EDU013M', 'EDU0302'], reqText: 'EDU013M y EDU0302(c)' },
+            { id: 'OPT', name: 'OPTATIVO', sem: 9, reqs: [], reqText: '' },
+
+            // Semestre 10
+            { id: 'MAT2006', name: 'Historia de la Matemática', sem: 10, reqs: ['MAT2237', 'MAT2507'], reqText: '(MAT2236 y MAT2506) o (MAT2237 y MAT2506) o (MAT2236 y MAT2507) o (MAT2237 y MAT2507)' },
+            { id: 'ECM202M', name: 'Modelación Matemática', sem: 10, reqs: ['MAT2507'], reqText: 'MAT2507' },
+            { id: 'EDU015M', name: 'Práctica Profesional 2', sem: 10, reqs: ['EDU014M'], reqText: 'EDU014M' },
+            { id: 'EDU556', name: 'Dimensión Ética de la Profesión Docente', sem: 10, reqs: [], reqText: '' }
+        ];
+
+        // Cargar progreso del localStorage
+        let approved = JSON.parse(localStorage.getItem('malla_matematica_uc')) || [];
+
+        function render() {
+            const container = document.getElementById('malla-container');
+            container.innerHTML = '';
+
+            for (let s = 1; s <= 10; s++) {
+                const year = Math.ceil(s / 2);
+                const semCourses = courses.filter(c => c.sem === s);
+                
+                const col = document.createElement('div');
+                col.className = 'semester-col';
+                
+                const title = document.createElement('div');
+                title.className = 'semester-title';
+                title.innerText = `Año ${year} - Sem ${s}`;
+                col.appendChild(title);
+
+                semCourses.forEach(course => {
+                    const div = document.createElement('div');
+                    div.className = 'subject';
+                    
+                    const isApproved = approved.includes(course.id);
+                    // Chequear si falta algún pre-requisito que esté en nuestra base de datos activa
+                    const missingReqs = course.reqs.filter(r => !approved.includes(r));
+                    // Solo bloqueamos si el arreglo de reqs (basado en los nodos clickeables) no está cumplido.
+                    // Para ramos con requisitos externos no mapeados, el arreglo reqs está vacío para que el usuario pueda avanzar.
+                    const isLocked = !isApproved && missingReqs.length > 0;
+
+                    div.innerHTML = `
+                        <div class="sigla">${course.id.startsWith('ELEC') || course.id === 'OPT' ? '' : course.id}</div>
+                        <div class="name">${course.name}</div>
+                    `;
+
+                    if (isApproved) {
+                        div.classList.add('approved');
+                    } else if (isLocked) {
+                        div.classList.add('locked');
+                        div.setAttribute('data-tooltip', 'Requisitos pendientes:\n' + course.reqText);
+                    } else {
+                        div.classList.add('available');
+                        // Mostrar tooltip informativo si hay requisitos externos aunque no lo bloqueen mecánicamente
+                        if (course.reqText && course.reqs.length === 0) {
+                            div.setAttribute('title', 'Requiere: ' + course.reqText); 
+                        }
+                    }
+
+                    div.onclick = () => {
+                        if (isLocked) return;
+                        
+                        if (isApproved) {
+                            removeCourseAndDependents(course.id);
+                        } else {
+                            approved.push(course.id);
+                        }
+                        saveAndRender();
+                    };
+
+                    col.appendChild(div);
+                });
+                container.appendChild(col);
+            }
+        }
+
+        function removeCourseAndDependents(id) {
+            approved = approved.filter(a => a !== id);
+            
+            // Eliminar en cascada los ramos que dependían del ramo que acabamos de desmarcar
+            let changed = true;
+            while (changed) {
+                changed = false;
+                for (let i = approved.length - 1; i >= 0; i--) {
+                    const courseId = approved[i];
+                    const courseData = courses.find(c => c.id === courseId);
+                    
+                    if (courseData && courseData.reqs.some(r => !approved.includes(r))) {
+                        approved.splice(i, 1);
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        function saveAndRender() {
+            localStorage.setItem('malla_matematica_uc', JSON.stringify(approved));
+            render();
+        }
+
+        function resetProgress() {
+            if (confirm('¿Estás seguro de que quieres borrar todo tu progreso? Esta acción no se puede deshacer.')) {
+                approved = [];
+                saveAndRender();
+            }
+        }
+
+        // Renderizado inicial
+        render();
+    </script>
+</body>
+</html>
+
+
